@@ -23,10 +23,9 @@ interface VoiceEngine {
 }
 
 export interface VoiceSelection {
-  engine: "xtts" | "azure" | "elevenlabs" | "recorded" | "described";
+  engine: "xtts" | "azure" | "recorded" | "described";
   azureVoice?: string;
-  elevenLabsVoiceId?: string;
-  elevenLabsVoiceName?: string;
+  azureVoiceName?: string;
   personaId?: string;  // when picked from saved personas
   voiceClipPath?: string;
   description?: string;
@@ -67,7 +66,7 @@ export default function VoicePicker({ value, onChange }: VoicePickerProps) {
   const getLabel = (): string => {
     if (value.engine === "azure" && value.azureVoice) {
       const voice = azureVoices.find((v) => v.key === value.azureVoice);
-      return voice ? `${voice.name} (Azure)` : "Azure Voice";
+      return voice ? `${voice.name} (Azure)` : `${value.azureVoiceName || "Azure Voice"} (Azure)`;
     }
     if (value.engine === "recorded") {
       return recordedLabel || "My Voice";

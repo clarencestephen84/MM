@@ -156,3 +156,28 @@ def test_rewrite_no_instruction(client, sample_song):
         "original_lyrics": "Some lyrics",
     })
     assert resp.status_code == 400
+
+
+@patch("backend.routes.generate.generate_vocal")
+def test_generate_unknown_engine_falls_back_to_xtts(mock_vocal, client, sample_song):
+    """Old clients may send a removed cloud engine name; it must not crash."""
+    mock_vocal.return_value = "/tmp/test_vocal.wav"
+    resp = client.post("/api/generate", json={
+        "song_id": sample_song["id"],
+        "quality": "draft",
+        "voice_engine": "removed-cloud-engine",
+        "removed_engine_voice_id": "abc",
+    })
+    assert resp.status_code == 200
+    mock_vocal.assert_called_once()
+
+
+def test_generate_azure_unconfigured_returns_400(client, sample_song):
+    from backend.config import settings
+    with patch.object(settings, "azure_speech_key", ""):
+        resp = client.post("/api/generate", json={
+            "song_id": sample_song["id"],
+            "quality": "draft",
+            "voice_engine": "azure",
+        })
+    assert resp.status_code == 400

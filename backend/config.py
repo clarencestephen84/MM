@@ -28,15 +28,13 @@ class Settings(BaseSettings):
     tts_engine: str = "xtts"
     tts_default_voice: str = "male_rap"
 
-    # Azure Speech (optional cloud TTS — local XTTS is default)
+    # Azure AI Speech (optional Pro-tier cloud TTS — local XTTS is default).
+    # Env: AZURE_SPEECH_KEY, AZURE_SPEECH_REGION, AZURE_SPEECH_VOICE.
+    # Dragon HD voices are only served in some regions (eastus, eastus2,
+    # westus2, westeurope, southeastasia, ...); see .env.example.
     azure_speech_key: str = ""
     azure_speech_region: str = "eastus"
-
-    # ElevenLabs (Pro-tier premium voice + Instant Voice Cloning).
-    # Read from /home/cs/.env via the env_file tuple below.
-    elevenlabs_api_key: str = ""
-    elevenlabs_default_voice_id: str = "21m00Tcm4TlvDq8ikWAM"  # Rachel — neutral default
-    elevenlabs_model_id: str = "eleven_multilingual_v2"
+    azure_speech_voice: str = "en-US-Bree:DragonHDLatestNeural"
 
     # WhisperX sidecar microservice (mm-whisper conda env on :8100).
     # Runs locally on the same host — see scripts/run_whisper_service.sh.
@@ -108,7 +106,8 @@ class Settings(BaseSettings):
     stripe_price_id_pro: str = ""  # Stripe Price ID for $10/mo Pro plan
 
     # Read project .env first, then fall back to the user's home .env (where
-    # cross-project secrets like ELEVENLABS_API_KEY live).
+    # cross-project secrets like AZURE_SPEECH_KEY live). Unknown keys
+    # (e.g. settings for removed engines) are ignored.
     model_config = {
         "env_file": (".env", "/home/cs/.env"),
         "env_file_encoding": "utf-8",

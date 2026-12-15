@@ -7,7 +7,7 @@ class PersonaCreate(BaseModel):
     style_mode: str = "rap"
     user_id: str
     voice_engine: str | None = "xtts"
-    elevenlabs_voice_id: str | None = None
+    azure_voice_id: str | None = None
     voice_sample_path: str | None = None
 
 
@@ -19,6 +19,6 @@ class PersonaResponse(BaseModel):
     style_mode: str | None
     user_id: str
     voice_engine: str | None
-    elevenlabs_voice_id: str | None
+    azure_voice_id: str | None = None
 
     model_config = {"from_attributes": True}

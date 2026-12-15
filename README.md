@@ -24,6 +24,13 @@ Everything runs locally. No cloud APIs, no subscriptions, no data leaves your ma
 - **Backend**: FastAPI + PostgreSQL + Redis + Celery
 - **Audio**: pydub + ffmpeg
 
+**Optional cloud voice (off by default):** Pro-tier "Studio voice" uses Azure AI Speech
+text-to-speech over plain REST (no SDK). It is only active when `AZURE_SPEECH_KEY` and
+`AZURE_SPEECH_REGION` are set; `AZURE_SPEECH_VOICE` picks the default voice
+(`en-US-Bree:DragonHDLatestNeural`; Dragon HD voices need an HD-capable region such as
+`eastus`, `westus2` or `westeurope`). See `.env.example`. Without a key, nothing leaves
+your machine.
+
 ## Quick start
 
 ```bash

@@ -505,24 +505,20 @@ export default function HomePage() {
 
   // ── Wizard state ──
   const [step, setStep] = useState<WizardStep>(1);
-  const [voiceMode, setVoiceMode] = useState<"none" | "describe" | "record" | "elevenlabs">("none");
+  const [voiceMode, setVoiceMode] = useState<"none" | "describe" | "record" | "azure">("none");
   const [voiceDescription, setVoiceDescription] = useState("");
   const [voiceUploading, setVoiceUploading] = useState(false);
-  const [elevenLabsVoices, setElevenLabsVoices] = useState<Array<{ key: string; name: string; gender: string; desc: string; category?: string }>>([]);
-  const [elevenLabsLoading, setElevenLabsLoading] = useState(false);
-  // Voice Design (ElevenLabs) previews — three audio candidates to audition
-  const [vdPreviews, setVdPreviews] = useState<Array<{ generated_voice_id: string; audio_base_64: string; media_type?: string }>>([]);
-  const [vdLoading, setVdLoading] = useState(false);
-  const [vdError, setVdError] = useState<string | null>(null);
-  // Track which ElevenLabs voices have been saved as personas (by voice_id)
+  const [azureVoices, setAzureVoices] = useState<Array<{ key: string; name: string; gender: string; desc: string }>>([]);
+  const [azureLoading, setAzureLoading] = useState(false);
+  // Track which Azure voices have been saved as personas (by voice id)
   const [savedPersonaVoiceIds, setSavedPersonaVoiceIds] = useState<Set<string>>(new Set());
   const [savingPersonaVoiceId, setSavingPersonaVoiceId] = useState<string | null>(null);
-  // Full list of saved ElevenLabs personas — rendered as a quick-recall row
+  // Full list of saved Azure personas — rendered as a quick-recall row
   const [savedPersonas, setSavedPersonas] = useState<Array<{
     id: string;
     name: string;
     description: string | null;
-    elevenlabs_voice_id: string;
+    azure_voice_id: string;
   }>>([]);
   // Saved XTTS-recorded voice personas (clips the user recorded + saved)
   const [savedRecordedPersonas, setSavedRecordedPersonas] = useState<Array<{
@@ -679,7 +675,6 @@ export default function HomePage() {
         quality,
         voice_engine: voice.engine,
         azure_voice: voice.azureVoice,
-        elevenlabs_voice_id: voice.elevenLabsVoiceId,
         persona_id: voice.personaId,
         voice_clip_path: voice.voiceClipPath,
         voice_description: voice.description,
@@ -1057,13 +1052,10 @@ export default function HomePage() {
                   />
                   <VoiceTile
                     icon={MessageSquare}
-                    title="Design a voice"
-                    subtitle='"Deep raspy male, NYC accent" — get 3 auditions, pick one'
-                    badge="PRO"
+                    title="Describe a voice"
+                    subtitle='"Deep raspy male, NYC accent" — saved with the take; local default voice for now'
                     active={voiceMode === "describe"}
                     onClick={() => {
-                      setVdPreviews([]);
-                      setVdError(null);
                       setVoiceMode(voiceMode === "describe" ? "none" : "describe");
                     }}
                   />
@@ -1079,134 +1071,57 @@ export default function HomePage() {
                       />
                       <button
                         type="button"
-                        disabled={!voiceDescription.trim() || vdLoading}
-                        onClick={async () => {
-                          setVdLoading(true);
-                          setVdError(null);
-                          setVdPreviews([]);
-                          try {
-                            const res = await fetch("/api/generate/elevenlabs/voice-design", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                description: voiceDescription.trim(),
-                                user_id: "default-user",
-                              }),
-                            });
-                            if (res.status === 402) {
-                              setVdError("Voice Design is a Pro-tier feature. Upgrade to unlock, or pick the default voice.");
-                              return;
-                            }
-                            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                            const data = await res.json();
-                            setVdPreviews(data.previews || []);
-                          } catch (e) {
-                            setVdError(e instanceof Error ? e.message : "Voice design failed");
-                          } finally {
-                            setVdLoading(false);
-                          }
+                        disabled={!voiceDescription.trim()}
+                        onClick={() => {
+                          setVoice({ engine: "described", description: voiceDescription.trim() });
+                          setStep(4);
                         }}
                         className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#B432FF] py-2 text-[11px] font-bold text-white transition hover:bg-[#C758FF] disabled:opacity-20"
                       >
-                        {vdLoading ? (
-                          <><Loader2 className="h-3 w-3 animate-spin" /> Designing…</>
-                        ) : (
-                          <><Sparkles className="h-3 w-3" /> Generate 3 voices</>
-                        )}
+                        <Sparkles className="h-3 w-3" /> Use this description
                       </button>
-                      {vdError && (
-                        <p className="text-[10px] text-red-400/80">{vdError}</p>
-                      )}
-                      {vdPreviews.length > 0 && (
-                        <div className="space-y-2 pt-1">
-                          <p className="font-tech text-[9px] uppercase tracking-[0.2em] text-[#4A3F60]">
-                            Audition · pick one to use
-                          </p>
-                          {vdPreviews.map((p, i) => (
-                            <div key={p.generated_voice_id} className="flex items-center gap-2 rounded-lg bg-[#1A0A2E]/60 px-2 py-2">
-                              <span className="font-mono text-[10px] font-bold text-[#B432FF]">#{i + 1}</span>
-                              <audio
-                                controls
-                                src={`data:${p.media_type || "audio/mpeg"};base64,${p.audio_base_64}`}
-                                className="h-6 flex-1"
-                              />
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  // Commit the preview → real voice_id, then use it
-                                  try {
-                                    const res = await fetch("/api/generate/elevenlabs/voice-design/commit", {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({
-                                        generated_voice_id: p.generated_voice_id,
-                                        voice_name: voiceDescription.trim().slice(0, 40) || "Designed voice",
-                                        voice_description: voiceDescription.trim(),
-                                        user_id: "default-user",
-                                      }),
-                                    });
-                                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                                    const data = await res.json();
-                                    setVoice({
-                                      engine: "elevenlabs",
-                                      elevenLabsVoiceId: data.voice_id,
-                                      elevenLabsVoiceName: data.name,
-                                    });
-                                    setStep(4);
-                                  } catch (e) {
-                                    setVdError(e instanceof Error ? e.message : "Could not save voice");
-                                  }
-                                }}
-                                className="rounded-md bg-[#B432FF] px-2.5 py-1 text-[10px] font-bold text-white transition hover:bg-[#C758FF]"
-                              >
-                                Use
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   )}
                   <VoiceTile
                     icon={Sparkles}
-                    title="Studio voice (ElevenLabs)"
-                    subtitle="Premium expressive vocals · Pro tier"
+                    title="Studio voice (Azure)"
+                    subtitle="Azure AI Speech neural + HD voices · Pro tier"
                     badge="PRO"
-                    active={voiceMode === "elevenlabs"}
+                    active={voiceMode === "azure"}
                     onClick={() => {
-                      const next = voiceMode === "elevenlabs" ? "none" : "elevenlabs";
+                      const next = voiceMode === "azure" ? "none" : "azure";
                       setVoiceMode(next);
-                      if (next === "elevenlabs" && elevenLabsVoices.length === 0 && !elevenLabsLoading) {
-                        setElevenLabsLoading(true);
+                      if (next === "azure" && azureVoices.length === 0 && !azureLoading) {
+                        setAzureLoading(true);
                         // Load voices + already-saved personas in parallel
                         Promise.all([
                           fetch("/api/generate/voices").then((r) => r.json()),
                           fetch("/api/personas?user_id=default-user").then((r) => r.json()),
                         ])
                           .then(([voicesData, personas]) => {
-                            const eng = (voicesData.engines || []).find((e: { engine: string }) => e.engine === "elevenlabs");
-                            setElevenLabsVoices(eng?.voices || []);
-                            const elevenPersonas = (personas || []).filter(
-                              (p: { voice_engine?: string; elevenlabs_voice_id?: string }) =>
-                                p.voice_engine === "elevenlabs" && p.elevenlabs_voice_id,
+                            const eng = (voicesData.engines || []).find((e: { engine: string }) => e.engine === "azure");
+                            setAzureVoices(eng?.voices || []);
+                            const azurePersonas = (personas || []).filter(
+                              (p: { voice_engine?: string; azure_voice_id?: string }) =>
+                                p.voice_engine === "azure" && p.azure_voice_id,
                             );
-                            setSavedPersonas(elevenPersonas);
+                            setSavedPersonas(azurePersonas);
                             setSavedPersonaVoiceIds(
-                              new Set<string>(elevenPersonas.map((p: { elevenlabs_voice_id: string }) => p.elevenlabs_voice_id)),
+                              new Set<string>(azurePersonas.map((p: { azure_voice_id: string }) => p.azure_voice_id)),
                             );
                           })
                           .catch(() => {})
-                          .finally(() => setElevenLabsLoading(false));
+                          .finally(() => setAzureLoading(false));
                       }
                     }}
                   />
-                  {voiceMode === "elevenlabs" && (
+                  {voiceMode === "azure" && (
                     <div className="rounded-xl border border-[#B432FF]/30 bg-[#0D0A14] p-3 animate-fade-up">
-                      {elevenLabsLoading ? (
+                      {azureLoading ? (
                         <p className="py-4 text-center text-[11px] text-[#8A7FA8]">Loading voices…</p>
-                      ) : elevenLabsVoices.length === 0 ? (
+                      ) : azureVoices.length === 0 ? (
                         <p className="py-4 text-center text-[11px] text-[#4A3F60]">
-                          No ElevenLabs voices on your account, or API key not configured.
+                          Azure Speech not configured (set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION).
                         </p>
                       ) : (
                         <>
@@ -1228,9 +1143,9 @@ export default function HomePage() {
                                     type="button"
                                     onClick={() => {
                                       setVoice({
-                                        engine: "elevenlabs",
-                                        elevenLabsVoiceId: sp.elevenlabs_voice_id,
-                                        elevenLabsVoiceName: sp.name,
+                                        engine: "azure",
+                                        azureVoice: sp.azure_voice_id,
+                                        azureVoiceName: sp.name,
                                         personaId: sp.id,
                                       });
                                       setStep(4);
@@ -1241,7 +1156,7 @@ export default function HomePage() {
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate text-[11px] font-semibold text-[#E0D0F0]">{sp.name}</p>
                                       <p className="truncate text-[9px] text-[#8A7FA8]">
-                                        {sp.description || "Saved ElevenLabs voice"}
+                                        {sp.description || "Saved Azure voice"}
                                       </p>
                                     </div>
                                   </button>
@@ -1254,7 +1169,7 @@ export default function HomePage() {
                             </div>
                           )}
                           <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">
-                          {elevenLabsVoices.map((v) => {
+                          {azureVoices.map((v) => {
                             const isSaved = savedPersonaVoiceIds.has(v.key);
                             const isSaving = savingPersonaVoiceId === v.key;
                             return (
@@ -1263,13 +1178,13 @@ export default function HomePage() {
                                 role="button"
                                 tabIndex={0}
                                 onClick={() => {
-                                  setVoice({ engine: "elevenlabs", elevenLabsVoiceId: v.key, elevenLabsVoiceName: v.name });
+                                  setVoice({ engine: "azure", azureVoice: v.key, azureVoiceName: v.name });
                                   setStep(4);
                                 }}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter" || e.key === " ") {
                                     e.preventDefault();
-                                    setVoice({ engine: "elevenlabs", elevenLabsVoiceId: v.key, elevenLabsVoiceName: v.name });
+                                    setVoice({ engine: "azure", azureVoice: v.key, azureVoiceName: v.name });
                                     setStep(4);
                                   }
                                 }}
@@ -1286,7 +1201,7 @@ export default function HomePage() {
                                 <div className="min-w-0 flex-1">
                                   <p className="truncate text-[11px] font-semibold text-[#E0D0F0]">{v.name}</p>
                                   <p className="truncate text-[9px] text-[#4A3F60]">
-                                    {v.category === "cloned" ? "your clone" : v.desc || v.category || ""}
+                                    {v.desc || ""}
                                   </p>
                                 </div>
                                 <button
@@ -1301,10 +1216,10 @@ export default function HomePage() {
                                         headers: { "Content-Type": "application/json" },
                                         body: JSON.stringify({
                                           name: v.name,
-                                          description: v.desc || v.category || "ElevenLabs voice",
+                                          description: v.desc || "Azure voice",
                                           style_mode: "melodic",
-                                          voice_engine: "elevenlabs",
-                                          elevenlabs_voice_id: v.key,
+                                          voice_engine: "azure",
+                                          azure_voice_id: v.key,
                                           user_id: "default-user",
                                         }),
                                       });

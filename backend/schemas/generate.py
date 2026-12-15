@@ -9,9 +9,11 @@ class GenerateRequest(BaseModel):
     quality: str = "draft"  # "draft" = fast/rough, "render" = slow/clean
     section: str | None = None  # regenerate only this section (e.g. "hook", "verse_2")
     # Voice engine selection
-    voice_engine: str = "xtts"  # "xtts" | "azure" | "elevenlabs" | "recorded" | "described"
-    azure_voice: str | None = None  # Azure voice key, e.g. "davis", "aria"
-    elevenlabs_voice_id: str | None = None  # ElevenLabs voice_id from /api/generate/voices
+    # "xtts" | "azure" | "recorded" | "described"; unknown engines fall back to XTTS
+    voice_engine: str = "xtts"
+    # Azure picker key ("davis", "bree") or voice short name
+    # ("en-US-Bree:DragonHDLatestNeural"); None = AZURE_SPEECH_VOICE
+    azure_voice: str | None = None
     voice_clip_path: str | None = None  # Path to uploaded voice recording for cloning
     voice_description: str | None = None  # Natural-language voice description
     # Style Mixers — stackable tags across era / instruments / energy

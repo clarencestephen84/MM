@@ -25,7 +25,7 @@ def create_persona(data: PersonaCreate, db: Session = Depends(get_db)):
         description=data.description,
         style_mode=data.style_mode,
         voice_engine=data.voice_engine or "xtts",
-        elevenlabs_voice_id=data.elevenlabs_voice_id,
+        azure_voice_id=data.azure_voice_id,
         voice_sample_path=data.voice_sample_path,
         user_id=data.user_id,
     )

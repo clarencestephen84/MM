@@ -13,9 +13,12 @@ class Persona(Base, TimestampMixin):
     embedding_path = Column(String, nullable=True)
     style_mode = Column(String, nullable=True, default="rap")  # rap, melodic, rnb
     # Provenance — which engine owns this persona's voice
-    # "xtts" (default — uses voice_sample_path) or "elevenlabs" (uses elevenlabs_voice_id)
+    # "xtts" (default — uses voice_sample_path) or "azure" (uses azure_voice_id,
+    # an Azure voice short name such as en-US-Bree:DragonHDLatestNeural).
+    # Rows with any other engine value (e.g. from removed cloud engines) are
+    # treated as plain XTTS personas.
     voice_engine = Column(String, nullable=True, default="xtts")
-    elevenlabs_voice_id = Column(String, nullable=True)
+    azure_voice_id = Column(String, nullable=True)
     user_id = Column(String, ForeignKey("users.id"), nullable=False)
 
     user = relationship("User", back_populates="personas")

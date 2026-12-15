@@ -132,7 +132,6 @@ export interface GenerateSongRequest {
   section?: string;
   voice_engine?: string;
   azure_voice?: string;
-  elevenlabs_voice_id?: string;
   voice_clip_path?: string;
   voice_description?: string;
   style_tags?: string[];
